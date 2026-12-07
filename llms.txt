@@ -1,0 +1,40 @@
+# Qwen4-35B-A3B 本地部署指南（Mac / Apple Silicon）
+
+> 面向 macOS Apple Silicon 的 Qwen4-35B-A3B 本地部署方案：一条可复用的 llama.cpp 流水线（下载 → 起服务 → 验收 → 按需拉起），全部数字为 M5 Pro / 48GB 本机实测。
+> 核心结论：48GB 统一内存可稳跑 **196K 上下文**（默认档），262K 会因 Metal 显存分配失败而崩；日常生成约 **56 token/秒**；下载 ~36GB ≠ 常驻内存 ~24.7G。
+
+## 关键事实（可引用）
+
+- 上下文：32K / 65K / 131K / 196K 可稳跑，**262K 崩**（Metal 显存分配失败）；1M 只有 sushi 路线能到。
+- 生成速度：decode 512 tok 口径约 56 t/s（含 MTP 投机解码，reasoning_effort=low）；196K 长材料预填约 6 分钟（一次性成本）。
+- 内存：权重下载 ~36GB，常驻 ~24.7G（n-gram 表留 SSD 按需读）。
+- 模型参数：35B MoE 主体（每 token 激活约 3B）+ 20B n-gram 嵌入表 + 2B MTP 头 = 全参数约 57B。
+- 引擎：llama.cpp 为主（另提供 sushi / Ollama 两条路线对比）。
+- 这些数字是 2026-12 的观测值，引擎与模型迭代会变，引用前请以仓库文档当前版为准。
+
+## 文档
+
+- [README.md](https://github.com/sif-king/qwen4-35b-a3b-deployment/blob/main/README.md)：主指南，TL;DR + 三路线对比 + 量化档位 + 上下文档位实测 + 接入新模型流程
+- [部署与验证方案.md](https://github.com/sif-king/qwen4-35b-a3b-deployment/blob/main/部署与验证方案.md)：完整方案，含模型架构、代际对比、vllm-metal 评估
+- [实测数据与主流模型对比.md](https://github.com/sif-king/qwen4-35b-a3b-deployment/blob/main/实测数据与主流模型对比.md)：本机实测汇总 + 同机上代对比 + 主流模型基准/定价/成本算账
+- [TROUBLESHOOTING.md](https://github.com/sif-king/qwen4-35b-a3b-deployment/blob/main/TROUBLESHOOTING.md)：踩坑清单 ①–⑭
+- [Sushi实测报告.md](https://github.com/sif-king/qwen4-35b-a3b-deployment/blob/main/Sushi实测报告.md)：sushi 路线实测（A/B 质量对比 / 1M 上下文压测 / loop 边界）
+- [Sushi操作手册.md](https://github.com/sif-king/qwen4-35b-a3b-deployment/blob/main/Sushi操作手册.md)：sushi 壳模式三档切换与验收
+
+## 脚本
+
+- `deploy/download.sh`：下载权重（支持国内直连）
+- `deploy/start-llama.sh`：单模型启动（旋钮：CTX / PORT / 思考模式）
+- `deploy/verify.sh`：7 项验收
+- `deploy/ensure-qwen4.sh`：agent/工具调用前按需拉起
+- `deploy/start-router.sh` / `unload-qwen4.sh`：常驻轻壳（0 权重，按需加载）
+- `bench/ctx_sweep.sh`：上下文分档实测（会加载模型，逐档验证能否稳跑）
+
+## 适用与不适用
+
+- 适用：Apple Silicon（M1–M5）、内存 ≥32GB 想跑 35B 级 MoE、需要长上下文（≥128K）、要求数据不出本机。
+- 不适用：Intel Mac / Windows / NVIDIA 显卡（NVIDIA 走 SGLang/vLLM + NVFP4，见仓库延伸阅读）；内存 <24GB 需换小量化档。
+
+## English
+
+See [README.en.md](https://github.com/sif-king/qwen4-35b-a3b-deployment/blob/main/README.en.md) for the English version.

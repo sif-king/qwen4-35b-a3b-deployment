@@ -1,0 +1,13 @@
+title: 本地部署 Qwen4-35B-A3B 完整指南（Mac / Apple Silicon）
+description: Mac / Apple Silicon 本地部署 Qwen4-35B-A3B 实战教程：llama.cpp / sushi / Ollama 三路线、196K 上下文实测、MoE + MTP、量化档位与踩坑记录，附免权重内存估算工具。
+url: https://qwen4.sifking.cn
+baseurl: ""
+plugins:
+  - jekyll-sitemap
+exclude:
+  - "*.sh"
+  - "*.ini"
+  - deploy/
+  - docs/
+  - .gitignore
+markdown: kramdown

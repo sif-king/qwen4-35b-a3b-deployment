@@ -1,0 +1,41 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# 权重（35G+，不进仓；走 deploy/download.sh 国内直连）
+deploy/weights/*.gguf
+deploy/weights/*.gguf_file
+deploy/weights/*.part
+
+# 引擎：预编译 tarball 不随仓附带（读者从官方 release 拉）；解压产物与重复目录不进
+llama-b*/
+bin/
+
+# 临时下载的引擎包不进仓
+*.tar.gz
+
+# 运行日志与扫测产物
+bench/*.log
+bench/ctx_sweep_run.log
+
+# launchd router 壳运行日志（install-launchd.sh 写入，不进仓）
+deploy/logs/
+
+# 本地缓存
+deploy/.cache/
+__pycache__/
+*.pyc
+
+# 本地工作文件（不随仓分发）
+MEMORY.md
+CHANGELOG.md
+IDEA.md
+PROJECT-STATE/
+公众号素材-*
+公众号文章-*
+配图-*
+
+# 运营/推广物料（本地留存）
+docs/
+抖音文稿-*.md
