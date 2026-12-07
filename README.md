@@ -57,10 +57,11 @@ bash bench/check-memory.sh          # 默认按 UD-Q4_K_XL 算；可传 q3 / q5 
 | **sushi**（进阶） | 384K 默认（1M 可临时顶） | on-demand 稳态 ~38–49 t/s（常驻热态 ~80） | ~57G | 1M 上下文 / loop 深推理独占，用时再切 |
 | **Ollama** | 默认档即可（别调高；上下文余量比 llama 更紧） | 本机未实测 | ~37G | 两条命令最省心，长材料别用它 |
 
-> **splash 数字口径**（均 2026-12-07 实测 · splash 1.7.7 · MLX 4bit · M5 Pro 48GB，明细见《Splash实测报告》§2–3）：
-> - **165 t/s** = 单请求 / 短上下文（131K 窗口）/ 40G 预算 / 干净内存态，命中官方 174 基准的 95%；长上下文或合批下会更低。
-> - **4 路合批 ~62 t/s 是综合口径**（每路 ~16）——合批解决"能同时接 4 路"（sushi 会钳回 1 路排队），不是每路更快。
-> - **上下文**：1M 窗口全开，实测喂 300K（冷 prefill ~2.4 分钟，一次性读材料成本）与 500K 均稳出正文；**顶格 1M 未实测**。
+> **splash 数字口径**（均 2026-12-07 实测 · splash 1.7.7 · MLX 4bit + DFlash2 draft · M5 Pro 48GB，明细见《Splash实测报告》§2–3）：
+> - **前提**：DFlash2 draft（~790MB）是 Qwen4 路线的必备件——**引擎不带 `--draft-model` 起不来**，不是可选加速器；165 t/s 以挂 draft 为前提。
+> - **165 t/s** = 单请求 / 短上下文（131K 窗口）/ 40G 预算 / 干净内存态，命中官方 174 基准的 95%。
+> - **4 路合批 ~62 t/s 是综合口径**（每路 ~16）——**综合低于单请求峰值（165）是实测事实、不是数据错误**：合批换的是"4 路不用排队"（sushi 会钳回 1 路），不是更高吞吐；综合为何随并发下降本文未做机制剖析。
+> - **上下文**：1M 窗口全开。300K 档真冷 prefill ~2.4 分钟（一次性读材料成本）、稳出正文；500K 档 prefill 实测 ~2 分钟但**命中 300K 档 60% 前缀缓存**（增量 ~186K 实测，真冷 500K 未测）；**长上下文 decode 明显下降**——500K 档实测 ~80 tok/s（64 token 样本）、300K 档仅 4 token 微样本，"稳出正文" ≠ "和短上下文一样快"。**顶格 1M 未实测**。
 
 ### 2.2 选哪条？（决策树）
 
@@ -179,6 +180,18 @@ bash deploy/install-launchd.sh     # 开机自启 + 崩溃自拉（挂 launchd�
 
 > 沙箱注意（见 TROUBLESHOOTING ⑩/⑫）：真正「拉起并保活到会话结束」必须由**调用方**以被追踪后台任务跑（本仓 `start-router.sh` / `start-llama.sh`）；脚本内 `&` 起子进程再退出会被沙箱 SIGKILL。跨会话/重启后服务不会自己活——下个会话再 ensure / 再起一次壳即可。
 
+### splash 最小启动（Qwen 家族 1M / 合批 / loop 路线）
+
+```bash
+# 权重：MLX 4bit（~30G）+ DFlash2 draft（~790MB），缺一不可——不带 draft 引擎起不来
+# 权重路径换成你自己的目录；模型名可自定，接 API 时 `model` 填这个名字
+splash serve --model local/qwen4-mlx-4bit --model-dir weights/Qwen4-35B-A3B-4bit \
+  --draft-model weights/Qwen4-35B-A3B-Dflash2 \
+  --max-memory 40G --max-context 131072
+# 128K 是保守起点；1M 是架构上限（实测顶到 500K），日常 128K–384K 起步、按需再拉。
+# 完整参数（--kv-format / --max-cache-disk SSD 溢出 / --idle-release / --loop-adapter）见《部署与验证方案》§12.4。
+```
+
 ## 五、接到 OpenAI 兼容客户端（通用）
 
 ```bash
@@ -223,7 +236,7 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 
 **速度口径**（同环境同日实测）：decode 512 tok ≈ 56 t/s（含 MTP，`reasoning_effort=low`）；MTP draft acceptance 0.57–0.68（全批次明细见《实测数据与主流模型对比》）。社区 100–174 tok/s 是不同量化/加速口径，别直接套。
 
-> **splash 路线的上下文**：原生支持 1M（1048576），当前配置 131072（128K），可临时拉高；实测喂 300K/500K 稳出正文、顶格 1M 未测。启动参数（`--max-memory` / `--max-context` / `--idle-release`）与档位建议见《部署与验证方案》§12.4。
+> **splash 路线的上下文**：原生支持 1M（1048576），当前配置 131072（128K），可临时拉高；实测喂 300K/500K 稳出正文、顶格 1M 未测（长上下文 decode 会降的口径见 §2.1 注）。最小启动命令见 §四；完整参数见《部署与验证方案》§12.4。
 > **sushi 路线的上下文**：默认 384K，可临时顶 1M。详见《Sushi实测报告》。
 
 ## 八、验收清单（llama.cpp，deploy/verify.sh 覆盖）
