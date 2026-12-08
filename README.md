@@ -48,7 +48,7 @@ bash bench/check-memory.sh          # 默认按 UD-Q4_K_XL 算；可传 q3 / q5 
 
 ## 二、引擎选型：四条路线对比与决策树
 
-### 2.1 路线实测对比（48GB / M5 Pro；splash/llama/sushi/Ollama 为 2026-12-07，Strata 为 12-08 归档）
+### 2.1 路线实测对比（48GB / M5 Pro；splash/llama/sushi/Ollama 为 2026-12-07，Strata / Kapitsa 为 2026-12-08 归档）
 
 | 路线 | 48GB 实测上下文 | decode 速度 | 磁盘 | 一句话定位 |
 |---|---|---|---|---|
@@ -56,7 +56,8 @@ bash bench/check-memory.sh          # 默认按 UD-Q4_K_XL 算；可传 q3 / q5 
 | **llama.cpp**（本仓主力） | 196K 封顶、可稳跑（262K 崩） | 热态 ~56 t/s | ~37G | 快、稳、魔搭直连，日常默认 |
 | **sushi**（进阶） | 384K 默认（1M 可临时顶） | on-demand 稳态 ~38–49 t/s（常驻热态 ~80） | ~57G | 1M 上下文 / loop 深推理独占，用时再切 |
 | **Ollama** | 默认档即可（别调高；上下文余量比 llama 更紧） | 本机未实测 | ~37G | 两条命令最省心，长材料别用它 |
-| **Strata**（Mac 归档，勿选） | 131K（未压 1M） | **59 t/s（五方案最慢）** | ~48G | 红利需 NVIDIA 显存/内存分层，Mac 统一内存吃不到；NVIDIA 卡再查支持矩阵（§13） |
+| **Strata**（Mac 归档，勿选） | 131K（未压 1M） | **59 t/s（≈llama 56，仅快 sushi on-demand，远逊 splash 165）** | ~48G | 红利需 NVIDIA 显存/内存分层，Mac 统一内存吃不到；NVIDIA 卡再查支持矩阵（§13） |
+| **Kapitsa**（Mac 归档，勿选） | 128K（未压 1M） | **79.7 t/s（≈sushi 常驻 80，splash 的 48%）** | ~35G | Apple Silicon 树形投机；「3.5× llama」未兑现、单槽并发死结、无壳无 1M，归档（§14） |
 
 > **splash 数字口径**（均 2026-12-07 实测 · splash 1.7.7 · MLX 4bit + DFlash2 draft · M5 Pro 48GB，明细见《Splash实测报告》§2–3）：
 > - **前提**：DFlash2 draft（~790MB）是 Qwen4 路线的必备件——**引擎不带 `--draft-model` 起不来**，不是可选加速器；165 t/s 以挂 draft 为前提。
@@ -84,8 +85,10 @@ bash bench/check-memory.sh          # 默认按 UD-Q4_K_XL 算；可传 q3 / q5 
 | **splash** | 《部署与验证方案》§12、《Splash实测报告》、《引擎选型卡》 | Qwen 家族，要 1M / loop / 真合批 |
 | **sushi** | 《Sushi实测报告》、《Sushi操作手册》、《Sushi路线调研与量化质量对比》 | 非 Qwen，要 1M / loop 深推理 |
 | **Ollama** | 本机未实测，仅参考官方文档 | 兜底，两条命令跑起来 |
+| **Strata（归档）** | 《Strata实测报告》、《部署与验证方案》§13 | Mac 勿选；NVIDIA 卡再查其支持矩阵 |
+| **Kapitsa（归档）** | 《Kapitsa实测报告》、《部署与验证方案》§14 | Mac 勿选；候选引擎池已清零（《引擎选型卡》§七停止规则） |
 
-> **关键提醒**：四条路线的数据不能直接对比。比如 splash 的 165 t/s 是 Qwen4 特化引擎 + MLX 4bit 权重，llama.cpp 的 56 t/s 是 GGUF 量化 + n-gram offload，口径不同。选型看《引擎选型卡》，别跨方案比速度。
+> **关键提醒**：四条主力路线的数据不能直接对比。比如 splash 的 165 t/s 是 Qwen4 特化引擎 + MLX 4bit 权重，llama.cpp 的 56 t/s 是 GGUF 量化 + n-gram offload，口径不同。选型看《引擎选型卡》，别跨方案比速度。Strata / Kapitsa 是已实测归档的候选（Mac 上均劣于 splash，不上）：结论只看报告结论段，数据细节不必与四主力混比。
 
 ### 2.4 为什么用 llama.cpp，不是 Ollama（llama.cpp 专属）
 
@@ -257,8 +260,8 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 **其他方案文档**：
 - splash 路线：《部署与验证方案》§12、《Splash实测报告》、《引擎选型卡》
 - sushi 路线：《Sushi实测报告》、《Sushi操作手册》、《Sushi路线调研与量化质量对比》
-- Strata 路线（**Mac 归档，别上**）：《部署与验证方案》§13、《Strata实测报告》——分层专家红利需 NVIDIA 显存/内存分层，Mac 统一内存吃不到，实测 59 t/s 五方案最慢；有 NVIDIA 卡再查支持矩阵
-- Kapitsa 路线（**Mac 归档，别上**）：《部署与验证方案》§14、《Kapitsa实测报告》——Apple Silicon 树形投机，速度中游（热速 79.7 t/s ≈ sushi 常驻 80 / splash 48%）、4 路并发 5.2 单槽死结、无壳无 1M；"3.5× llama" 未兑现成对 splash 领先；0.2.45 里 Qwen4 非内置 alias，须显式拉 `nace-ai/Qwen4-35B-A3B-MLX-4bit`
+- Strata 路线（**Mac 归档，别上**）：《部署与验证方案》§13、《Strata实测报告》——热速 59 t/s ≈llama 56、远逊 splash 165；红利需 NVIDIA 显存/内存分层，Mac 统一内存吃不到；有 NVIDIA 卡再查支持矩阵
+- Kapitsa 路线（**Mac 归档，别上**）：《部署与验证方案》§14、《Kapitsa实测报告》——热速 79.7 t/s ≈sushi 常驻 80、splash 的 48%，单槽并发死结、无壳无 1M，官方「3.5× llama」未兑现
 - 跨模型分流：《引擎选型卡》（先查 splash 支持矩阵，再按权重格式走 sushi/llama，最后 Ollama 兜底；含防折腾停止规则 §七）
 
 ## 十、接入下一个模型（llama.cpp 流水线的复用价值）
@@ -316,7 +319,7 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 - [Sushi操作手册.md](./Sushi操作手册.md)（sushi 壳模式：三档模式 / 启动切档 / 验收）
 - [Sushi路线调研与量化质量对比.md](./Sushi路线调研与量化质量对比.md)（loop 机制技术核查 + GGUF vs STQ 量化质量坐实）
 - [Splash实测报告.md](./Splash实测报告.md)（splash 路线实测：干净满配 165 t/s / 1M / 4 路真合批 / loop t2·t3 / idle-release 常驻形态，结论回填在部署方案 §12）
-- [Strata实测报告.md](./Strata实测报告.md)（Strata 路线 Mac 实测归档：热速 59 t/s 五方案最慢、4 路并发死结、48G 权重，红利需 NVIDIA 分层；结论回填在部署方案 §13）
+- [Strata实测报告.md](./Strata实测报告.md)（Strata 路线 Mac 实测归档：热速 59 t/s 垫底档（≈llama 56、sushi on-demand 38–49 更慢）、4 路并发死结、48G 权重，红利需 NVIDIA 分层；结论回填在部署方案 §13）
 - [Kapitsa实测报告.md](./Kapitsa实测报告.md)（Kapitsa 路线 Mac 实测归档：热速 79.7 t/s ≈ sushi 常驻 80 / splash 48%、4 路并发 5.2 单槽死结、无壳无 1M，"3.5× llama" 未兑现；结论回填在部署方案 §14）
 - [引擎选型卡.md](./引擎选型卡.md)（跨模型分流判据：先查 splash 支持矩阵，再按权重格式走 sushi/llama，最后 Ollama 兜底；含引擎优先级决策树 + 防折腾停止规则 §七）
 - [bench/qwen3.8-27b-ab.md](./bench/qwen3.8-27b-ab.md)（上一代 3.8 对照可追溯摘要）

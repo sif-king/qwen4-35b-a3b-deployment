@@ -11,7 +11,7 @@
 
 ## 0. 结论先行
 
-**Strata 的核心红利（分层专家：热专家进显存、冷专家进内存走 PCIe 流水线）依赖 NVIDIA「显存/内存」两个物理层。Mac 是统一内存，两个层退化成同一块内存，红利吃不到。** 实测热速 **59.0 t/s 是五方案（splash / sushi / llama / ollama / Strata-Mac）最慢**——连 llama.cpp 的 56 t/s 打平线都没超过，远不满足「同题超主力 splash（165.1）≥15%」判据（需 ≥189）。
+**Strata 的核心红利（分层专家：热专家进显存、冷专家进内存走 PCIe 流水线）依赖 NVIDIA「显存/内存」两个物理层。Mac 是统一内存，两个层退化成同一块内存，红利吃不到。** 实测热速 **59.0 t/s ≈ llama.cpp 56（略快），比 sushi 常驻 80 慢 26%**——五方案（splash / sushi / llama / ollama / Strata-Mac）里卡在垫底一档（sushi on-demand 38–49 更慢），远不满足「同题超主力 splash（165.1）≥15%」判据（需 ≥189）。
 
 | 判定 | 结论 |
 |---|---|
@@ -41,7 +41,7 @@
 | **磁盘** | 30G + 0.8G draft | 37G | 57G | **48G** |
 
 **Strata 实打实输的 3 点**：
-1. **热速 59.0 t/s 五方案垫底**：splash 的 1/2.8、llama 打平（56）、sushi 壳 on-demand（38–49）之上一点点。spec 2 的 MTP 草稿在 Mac 统一内存上没兑现加速——分层专家的热/冷流水线依赖 PCIe 显存带宽分层，统一内存里没有这个物理分界。
+1. **热速 59.0 t/s 垫底档**：splash 的 1/2.8、与 llama（56）基本打平、仅比 sushi 壳 on-demand（38–49）快一截。spec 2 的 MTP 草稿在 Mac 统一内存上没兑现加速——分层专家的热/冷流水线依赖 PCIe 显存带宽分层，统一内存里没有这个物理分界。
 2. **并发死结同病复发**：4 路综合 8.1 t/s，与 sushi「`--max-concurrent` N>1 钳回 1」同型——**单槽排队，合批红利 Mac 上拿不到**。
 3. **48G 权重比 sushi 还重**（sushi 57G 是含多档量化，Strata 这一档 Ultra+PLE+MTP+Loop+Vision 就是 48G），换来的是比 sushi 还慢的热速——**重且慢，双重不占优**。
 
@@ -106,7 +106,7 @@ cd ~/.local/share/strata/terminal/0.1.75.2
 | **B 共存（Strata 试验位）** | 留 8080、splash 仍主力 | 可继续观察 Strata 质量 | 48G 机两个 35B 不能同时热载，Strata 一被打到就抢 splash 内存 |
 | **C 归档（本报告推荐）** | 删 48G 权重、留本文档 + bench JSON | 主力 splash 不动、省 48G 盘 | 无——Strata 在 Mac 无独占价值 |
 
-**我的建议**：**C 归档**。判据是「同题超主力 splash ≥15%」——Strata-Mac 59.0 连 llama 56 打平线都没超，离 189（165.1×1.15）差 2.2 倍，不满足。留 Strata 没有「万一 splash 出 bug」的回滚价值（速度垫底 + 48G 权重抢内存 + 无壳形态），**回滚保险照旧用 sushi 壳（0 权重 + 3s 重载）**。
+**我的建议**：**C 归档**。判据是「同题超主力 splash ≥15%」——Strata-Mac 59.0 与 llama 56 基本打平（略快 5%），离 189（165.1×1.15）差 3.2 倍，不满足。留 Strata 没有「万一 splash 出 bug」的回滚价值（速度垫底档 + 48G 权重抢内存 + 无壳形态），**回滚保险照旧用 sushi 壳（0 权重 + 3s 重载）**。
 
 **触发重测的条件（别现在动手）**：
 - Strata 官方把 Qwen4 列入 Mac 支持矩阵（现在自报未跑过）；
