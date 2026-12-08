@@ -123,6 +123,8 @@ bash ~/qwen4-sushi/dl-hf.sh      # 备选
 bash ~/qwen4-sushi/dl-ngram.sh    # 只补 ngram
 ```
 
+> ⚠️ **不走脚本、自己挑文件下载时必读**（2026-12-08 修脚本时核过上游清单）：完整 pack = **62 文件** = 40 `layer-*.safetensors` + 3 个大权重 `model-trunk.safetensors` / `trunk-stq.safetensors` / `mtp-0.safetensors` + 11 `ngram-*.safetensors` + 8 个小文件（`model.safetensors.index.json` / `config.json` / `chat_template.jinja` / `tokenizer.json` / `tokenizer_config.json` / `README.md` / `loop/loop_adapter_mlx.json` / `loop/loop_adapter_mlx.safetensors`）。**只拉 40 个 layer 分片起壳必失败**——`model-trunk` / `trunk-stq` / `mtp-0` / `model.safetensors.index.json` 缺任一个都加载不起来（`index.json` 是权重发现入口，它引用的 54 个物理权重文件一个都不能少）。loop 两个 adapter 只在开 `--loop` 时需要。验收：`du -sh` 应 ~56.82 GiB，`/v1/models` 报 `qwen4-sushi`。
+
 下载通路实测：HF 官方+代理 ~13.6 MB/s（推荐）；hf-mirror 直连 ~7.3 MB/s（可用）；hf-mirror 16 路并发 0 MB/s（限流，别用）。
 
 ---
