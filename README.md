@@ -95,6 +95,7 @@ bash bench/check-memory.sh          # 默认按 UD-Q4_K_XL 算；可传 q3 / q5 
 | **Kapitsa（归档）** | 《Kapitsa实测报告》、《部署与验证方案》§14 | Mac 勿选；候选引擎池已清零（《引擎选型卡》§七停止规则） |
 | **oMLX（未实测归档）** | 《部署与验证方案》§15、《引擎选型卡》§三 | 是 splash 的管理壳非竞品（splash 被列为其外部引擎）：~100 纯 MLX / ~150.6 挂 splash 均 <189；独占价值＝多模型 LRU + 分层 KV 跨会话 + GUI，多模型共存场景才试壳 |
 | **LM Studio（未实测归档）** | 《部署与验证方案》§15、《引擎选型卡》§三 | GUI 下限档：无 DFlash2 / 无真合批，「省心」被 Ollama + splash 覆盖，不测 |
+| **Seppia（NVIDIA-only，本机不可用）** | 《部署与验证方案》§15、《引擎选型卡》§三 | 纯 CUDA 引擎（RTX 4090 上 858/412/200+ tok/s + 1M SealKV），**无 Metal 路径、M5 Pro 装不上**；与 Strata 同族，公开数据归档 |
 
 > **关键提醒**：四条主力路线的数据不能直接对比。比如 splash 的 165 t/s 是 Qwen4 特化引擎 + MLX 4bit 权重，llama.cpp 的 56 t/s 是 GGUF 量化 + n-gram offload，口径不同。选型看《引擎选型卡》，别跨方案比速度。Strata / Kapitsa 是已实测归档的候选（Mac 上均劣于 splash，不上）：结论只看报告结论段，数据细节不必与四主力混比。
 
@@ -271,6 +272,7 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 - Strata 路线（**Mac 归档，别上**）：《部署与验证方案》§13、《Strata实测报告》——热速 59 t/s ≈llama 56、远逊 splash 165；红利需 NVIDIA 显存/内存分层，Mac 统一内存吃不到；有 NVIDIA 卡再查支持矩阵
 - Kapitsa 路线（**Mac 归档，别上**）：《部署与验证方案》§14、《Kapitsa实测报告》——热速 79.7 t/s ≈sushi 常驻 80、splash 的 48%，单槽并发死结、无壳无 1M，官方「3.5× llama」未兑现
 - oMLX / LM Studio（**未实测，公开数据归档，别占试验预算**）：《部署与验证方案》§15、《引擎选型卡》§三——oMLX 是 splash 的管理壳（挂 splash 外部引擎 ~150.6 t/s，纯 MLX ~100，均 <189），独占价值在多模型 LRU + 分层 KV 跨会话 + GUI；LM Studio 是 GUI 下限档，不测
+- Seppia（**NVIDIA-only，本机 M5 Pro 装不上，公开归档**）：《部署与验证方案》§15.4、《引擎选型卡》§三——纯 CUDA 引擎，RTX 4090 上 858/412/200+ tok/s + SealKV 压 1M 进 24G；无 Metal 路径，与 Strata 同族；数字在独立显卡上，与本机 48G 统一内存不可比，侧面印证 DFlash2 草稿引擎选对了
 - 跨模型分流：《引擎选型卡》（先查 splash 支持矩阵，再按权重格式走 sushi/llama，最后 Ollama 兜底；含防折腾停止规则 §七）
 
 ## 十、接入下一个模型（llama.cpp 流水线的复用价值）
