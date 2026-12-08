@@ -29,7 +29,7 @@
 bash ~/qwen4-sushi/install-launchd.sh
 ```
 
-它做 5 件事：① 建软链别名 `qwen4-35b-a3b-local → 官方 pack`；② `iogpu.disable_wired_collector=1`（MLX 权重防解绑到 swap，装成 root LaunchDaemon）；③ 停掉占用 12345 的进程；④ 注册/重载 sushi 壳 launchd（KeepAlive 崩溃自愈 + 开机自启）；⑤ 验收（壳 ~3s 就绪 + on-demand 载 35B 出字验证）。
+它做 5 件事：① 检查权重目录 `qwen4-sushi`（目录名即模型名，不再需要软链别名）；② `iogpu.disable_wired_collector=1`（MLX 权重防解绑到 swap，装成 root LaunchDaemon）；③ 停掉占用 12345 的进程；④ 注册/重载 sushi 壳 launchd（KeepAlive 崩溃自愈 + 开机自启）；⑤ 验收（壳 ~3s 就绪 + on-demand 载 35B 出字验证）。
 
 > 为什么必须你终端跑：agent shell 不是 loginwindow 子进程，`launchctl bootstrap` 会报 I/O error、sudo 被拦。
 
@@ -79,7 +79,7 @@ curl -s --noproxy '*' http://127.0.0.1:12345/health   # 期望 {"status":"ok"}
 
 ## 四、WorkBuddy 集成（costgate provider）
 
-- 别名 `qwen4-35b-a3b-local` 让 `/v1/models` 列出 WorkBuddy 配的 id，on-demand 请求能对上。
+- 模型名即权重目录名 `qwen4-sushi`（2026-12-08 改名，旧名 `qwen4-35b-a3b-local` 作废）。WorkBuddy `models.json` 里那条的 id 配 `qwen4-sushi`，on-demand 请求就能对上。
 - costgate provider 片段（作者本机文件 `~/qwen4-sushi/costgate-provider-sushi.json`，不随仓分发；内容如下，粘进 costgate 的 provider 列表、按需改 id/name；前提：sushi 壳已在 12345 起服务）：
 
 ```json
@@ -92,7 +92,7 @@ curl -s --noproxy '*' http://127.0.0.1:12345/health   # 期望 {"status":"ok"}
   "enabled": true,
   "models": [
     {
-      "id": "Qwen4-35B-A3B-Sushi-STQ-4bpw",
+      "id": "qwen4-sushi",
       "name": "Qwen4 35B A3B (本地 sushi·STQ 4bpw)",
       "type": "local",
       "baseUrl": "http://127.0.0.1:12345/v1",
@@ -116,7 +116,7 @@ curl -s --noproxy '*' http://127.0.0.1:12345/health   # 期望 {"status":"ok"}
 ## 五、下载权重（Sushi 套，非本仓 llama 套）
 
 ```bash
-# 权重落 ~/qwen4-sushi/models/Qwen4-35B-A3B-Sushi-STQ-4bpw/（56.82 GiB）
+# 权重落 ~/qwen4-sushi/models/qwen4-sushi/（56.82 GiB）
 # ngram 11 分片（38.15 GiB）缺一个就起不来，必须下全
 bash ~/qwen4-sushi/dl-final.sh   # HF 官方+本地代理（端口按你环境）~13.6 MB/s，最快
 bash ~/qwen4-sushi/dl-hf.sh      # 备选

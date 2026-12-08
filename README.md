@@ -172,7 +172,7 @@ bash deploy/unload-qwen4.sh         # 用完卸 35B、留壳（再调时按需�
 bash deploy/install-launchd.sh     # 开机自启 + 崩溃自拉（挂 launchd；作者环境已验）
 ```
 
-- **壳本身 0 权重常驻**：不载 35B 时只占极小内存（日志 `models will be automatically loaded on-demand`，`/v1/models` 全 `unloaded`）。请求一进来才把 35B 拉起来，按你 WorkBuddy `models.json` 的模型名（preset 里 `alias=qwen4-35b-a3b-local`）正确路由。
+- **壳本身 0 权重常驻**：不载 35B 时只占极小内存（日志 `models will be automatically loaded on-demand`，`/v1/models` 全 `unloaded`）。请求一进来才把 35B 拉起来，按你 WorkBuddy `models.json` 的模型名（`qwen4-sushi`）正确路由。
 - **唤醒快、不需要留 30min**（2026-12-05 实测，48GB 机）：冷载 ~3.7s、**卸载后重载 ~3.2s**——远不是 Ollama 那种"冷启动特别慢"，所以**不挂 `--sleep-idle-seconds` 30min 常驻**，用完 `unload-qwen4.sh` 即卸、留壳即可。
 - 多分片 35B 的 mmproj/MTP/ctx 等参数由 `deploy/router-preset.ini` 绑死（加载 00001 时 llama 自动补 00002）；换模型改 preset 对应 section。
 
