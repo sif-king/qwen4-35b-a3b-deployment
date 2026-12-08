@@ -258,6 +258,7 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 - splash 路线：《部署与验证方案》§12、《Splash实测报告》、《引擎选型卡》
 - sushi 路线：《Sushi实测报告》、《Sushi操作手册》、《Sushi路线调研与量化质量对比》
 - Strata 路线（**Mac 归档，别上**）：《部署与验证方案》§13、《Strata实测报告》——分层专家红利需 NVIDIA 显存/内存分层，Mac 统一内存吃不到，实测 59 t/s 五方案最慢；有 NVIDIA 卡再查支持矩阵
+- Kapitsa 路线（**Mac 归档，别上**）：《部署与验证方案》§14、《Kapitsa实测报告》——Apple Silicon 树形投机，速度中游（热速 79.7 t/s ≈ sushi 常驻 80 / splash 48%）、4 路并发 5.2 单槽死结、无壳无 1M；"3.5× llama" 未兑现成对 splash 领先；0.2.45 里 Qwen4 非内置 alias，须显式拉 `nace-ai/Qwen4-35B-A3B-MLX-4bit`
 - 跨模型分流：《引擎选型卡》（先查 splash 支持矩阵，再按权重格式走 sushi/llama，最后 Ollama 兜底；含防折腾停止规则 §七）
 
 ## 十、接入下一个模型（llama.cpp 流水线的复用价值）
@@ -316,6 +317,7 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 - [Sushi路线调研与量化质量对比.md](./Sushi路线调研与量化质量对比.md)（loop 机制技术核查 + GGUF vs STQ 量化质量坐实）
 - [Splash实测报告.md](./Splash实测报告.md)（splash 路线实测：干净满配 165 t/s / 1M / 4 路真合批 / loop t2·t3 / idle-release 常驻形态，结论回填在部署方案 §12）
 - [Strata实测报告.md](./Strata实测报告.md)（Strata 路线 Mac 实测归档：热速 59 t/s 五方案最慢、4 路并发死结、48G 权重，红利需 NVIDIA 分层；结论回填在部署方案 §13）
+- [Kapitsa实测报告.md](./Kapitsa实测报告.md)（Kapitsa 路线 Mac 实测归档：热速 79.7 t/s ≈ sushi 常驻 80 / splash 48%、4 路并发 5.2 单槽死结、无壳无 1M，"3.5× llama" 未兑现；结论回填在部署方案 §14）
 - [引擎选型卡.md](./引擎选型卡.md)（跨模型分流判据：先查 splash 支持矩阵，再按权重格式走 sushi/llama，最后 Ollama 兜底；含引擎优先级决策树 + 防折腾停止规则 §七）
 - [bench/qwen3.8-27b-ab.md](./bench/qwen3.8-27b-ab.md)（上一代 3.8 对照可追溯摘要）
 
