@@ -19,6 +19,11 @@ bin/
 bench/*.log
 bench/ctx_sweep_run.log
 
+# 开卷题：生成的语料（gen_sources.py 产物，可再生）与判分结果 JSON 不进仓
+bench/longctx_quiz/src/
+bench/bench-results/
+bench-results/
+
 # launchd router 壳运行日志（install-launchd.sh 写入，不进仓）
 deploy/logs/
 
