@@ -140,7 +140,7 @@ bash bench/check-memory.sh          # 默认按 UD-Q4_K_XL 算；可传 q3 / q5 
 **48GB 选 UD-Q4_K_XL**：4-bit 是精度拐点天花板，6/8-bit 收益小、内存翻倍没必要；MoE 只激活 3B 带宽压力小，省下的内存留给上下文更划算。
 最小可跑集 = 主分片 36.24G（n-gram 表已打包在内）+ mmproj 0.9G ≈ **37.14G**；独立 engram 表（11.5G）是可选换装件，非运行必需。
 
-> **splash 路线的量化**：本文实测口径＝MLX 4bit（权重目录 `weights/Qwen4-35B-A3B-4bit`，约 30G）。splash 也吃 GGUF（官方口径：1.7.6 起支持 Unsloth 全档量化、1.7.7 起加社区 GGUF；本文未实测 GGUF 档），已有 GGUF 权重可复用、不必重下。详见《部署与验证方案》§12。
+> **splash 路线的量化**：12-07 实测口径＝原版 MLX 4bit（`weights/Qwen4-35B-A3B-4bit`，30G/7 片）。**⚠️ 12-10 已切档到更干净的 `unsloth/Qwen4-35B-A3B-MLX-4bit`（Unsloth 动态混合 4-bit 校准版，33G/9 片，含 vision+MTP）+ `Qwen4-35B-A3B-Dflash2-inco`（Inco 长上下文精调 draft）**——原版 4bit 的社区量化 KLD 0.3356（PPL +21%），是 agent 工具调用格式错乱 / 复读循环的模型层诱因之一，**新部署请下载校准版，别下原版**（原版仅本机保留做回滚，随仓不附带）。完整切档记录 + 门禁 5 项见《部署与验证方案》§12.4。splash 也吃 GGUF（官方口径：1.7.6 起支持 Unsloth 全档量化、1.7.7 起加社区 GGUF；本文未实测 GGUF 档），已有 GGUF 权重可复用、不必重下。
 
 ## 四、快速开始（llama.cpp，Mac 三步）
 
@@ -197,10 +197,14 @@ bash deploy/install-launchd.sh     # 开机自启 + 崩溃自拉（挂 launchd�
 ### splash 最小启动（Qwen 家族 1M / 合批 / loop 路线）
 
 ```bash
-# 权重：MLX 4bit（~30G）+ DFlash2 draft（~790MB），缺一不可——不带 draft 引擎起不来
+# 权重（主 + draft 缺一不可——不带 draft 引擎起不来）：
+#   主权重 = Unsloth 动态混合 4-bit 校准版（~33G，含 vision+MTP）
+#   draft  = Inco 长上下文精调版 DFlash2（~790MB）
+# 旧版（mlx-community 原版 4bit 30G + RadixArk 原版 draft）KLD 高、易复读，仅留作回滚，勿新下。
 # 权重路径换成你自己的目录；模型名可自定，接 API 时 `model` 填这个名字
-splash serve --model local/qwen4-mlx-4bit --model-dir weights/Qwen4-35B-A3B-4bit \
-  --draft-model weights/Qwen4-35B-A3B-Dflash2 \
+splash serve --model local/qwen4-mlx-4bit \
+  --model-dir weights/Qwen4-35B-A3B-4bit-calibrated \
+  --draft-model weights/Qwen4-35B-A3B-Dflash2-inco \
   --max-memory 40G --max-context 131072
 # 128K 是保守起点；1M 是架构上限（实测顶到 500K），日常 128K–384K 起步、按需再拉。
 # 完整参数（--kv-format / --max-cache-disk SSD 溢出 / --idle-release / --loop-adapter）见《部署与验证方案》§12.4。

@@ -5,6 +5,7 @@
 > 本报告为独立实测：splash 起在 8001 测试端口，未挂任何常驻形态、未改动既有 sushi 壳（12345）的配置。是否替换现有路线，见 §5 选型结论。
 > 引擎：`incoai/splash` 1.7.7（开源 Metal + DFlash2 推测解码，围绕 Qwen4 特化；1.7.6+ 才支持 Qwen4-35B-A3B）。
 > 权重：`mlx-community/Qwen4-35B-A3B-4bit`（30G/7 片，魔搭国内源下）+ `RadixArk/Qwen4-35B-A3B-Dflash2`（790MB draft）。
+> **⚠️ 本报告为 12-07 历史实测，权重仍指原版 4bit + RadixArk draft。** 本机主力已于 12-10 切到 `unsloth/Qwen4-35B-A3B-MLX-4bit`（校准版 33G）+ `Qwen4-35B-A3B-Dflash2-inco`（见《部署与验证方案》§12.4）；原版 KLD 高、易复读，**新部署请下校准版**，本报告数据勿当作"当前推荐权重"。
 > 机器：48GB M5 Pro · macOS 27.2.1 · 本次在**受限内存态**下测（Metal 焊死 ~24G + swap 21G，前几轮 OOM 残留），详见§5 诚实标注。
 
 ---
