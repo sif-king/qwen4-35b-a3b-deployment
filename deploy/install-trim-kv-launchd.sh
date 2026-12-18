@@ -53,7 +53,7 @@ cat > "$PLIST" <<EOF
 EOF
 
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
-echo "==> 已注册 $LABEL（每 30 分钟；脚本=$SCRIPT；余量门 ${MIN_FREE}G / 缓存门 ${MIN_CACHE}G）"
+echo "==> 已注册 ${LABEL}（每 30 分钟；脚本=${SCRIPT}；余量门 ${MIN_FREE}G / 缓存门 ${MIN_CACHE}G）"
 
 # 验收：手动触发一次，确认 launchd 通道能跑通（磁盘健康时秒退）
 launchctl kickstart -k "gui/$(id -u)/$LABEL"
