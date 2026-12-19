@@ -16,12 +16,13 @@
 #   bash trim-kv.sh --check         # 只报状态（缓存大小/忙闲/可回收量），不执行
 #   bash trim-kv.sh --min 40        # 缓存 <40G 时不杀引擎直接退出（减少无谓重启）
 #   bash trim-kv.sh --auto          # 自动触发用：磁盘健康则直接退出；紧张才清（三层门）
+#                                   #   空闲门等待可用 SPLASH_TRIM_WAIT_MAX 覆盖（自动触发注入 1800s）
 #
 # 安全边界：只删 splash-cache-*（可再生 KV，无用户数据），不碰权重/其他临时文件。
 set -u
 PORT="${SPLASH_PORT:-12346}"
 DATAVOL="/System/Volumes/Data"
-WAIT_MAX=600
+WAIT_MAX="${SPLASH_TRIM_WAIT_MAX:-600}"  # 空闲门等待上限（秒，env 可覆盖；自动触发任务由 plist 注入 1800）
 MIN_CACHE=""      # 手动 --min 的阈值（G）
 AUTO_MIN_FREE="${SPLASH_TRIM_MIN_FREE:-40}"   # 数据卷可用低于此值才动手（G，launchd 可用 env 覆盖）
 AUTO_MIN_CACHE="${SPLASH_TRIM_MIN_CACHE:-20}" # 缓存低于此值不值得杀引擎（G，同上）

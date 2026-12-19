@@ -102,7 +102,7 @@ bash trim-kv.sh --auto       # 自动触发专用：三层门（见下），健�
 - 三层门（`--auto` 全开，手动默认开空闲门）：
   1. **余量门**：数据卷可用 ≥ `SPLASH_TRIM_MIN_FREE`（默认 40G）→ 直接退出；
   2. **阈值门**：缓存 < `SPLASH_TRIM_MIN_CACHE`（默认 20G）→ 清了也不解困，直接退出；
-  3. **空闲门**：`POST /v1/memory/release` 探测，200=空闲（顺手卸权重进准壳态）/409=忙，等 600s 超时则放弃本轮。
+  3. **空闲门**：`POST /v1/memory/release` 探测，200=空闲（顺手卸权重进准壳态）/409=忙，等 `SPLASH_TRIM_WAIT_MAX`（默认 600s；自动触发任务由 plist 注入 1800s）超时则放弃本轮。
 - **检测层（2026-12-19 增）**：有效占用 = `max(T 目录现存 splash-cache-* 大小, 引擎进程持有的已删 cache 句柄大小)`。
   已删句柄用 `LC_ALL=C lsof +L0 -p <engine>` 抓（`+L0`=硬链接 0，即文件名已删；必须 `LC_ALL=C`，
   否则 lsof 输出里的多字节字符会让 BSD awk 报 `towc: multibyte conversion failure`）。
@@ -122,13 +122,18 @@ bash ~/qwen4-35b-a3b/deploy/install-trim-kv-launchd.sh ~/qwen4-splash/trim-kv.sh
 SPLASH_TRIM_MIN_FREE=30 SPLASH_TRIM_MIN_CACHE=15 bash .../install-trim-kv-launchd.sh
 ```
 
-- 注册为 `com.user.splash-trim-kv`，`StartInterval 1800`（每 30 分钟）。
-- 磁盘健康时每 30 分钟一次 1 秒空转（代价≈0）；真紧张时等引擎空闲清一次，引擎 ~15s 自愈。
+- 注册为 `com.user.splash-trim-kv`，`StartInterval 300`（每 5 分钟；2026-12-19 由 30min 改 5min，见下）。
+- 磁盘健康时 1 秒空转（代价≈0）；真紧张时等引擎空闲（`SPLASH_TRIM_WAIT_MAX`，默认 1800s）清一次，引擎 ~15s 自愈。
 - 卸载：`launchctl bootout gui/$(id -u)/com.user.splash-trim-kv`。
 - 日志：脚本目录旁 `logs/trim-kv.out.log`（每轮一行余量/缓存报告，可 grep 回溯）。
+- 调空闲等待（不改脚本本体）：`SPLASH_TRIM_WAIT_MAX=3600 bash .../install-trim-kv-launchd.sh`。
 
-**频率怎么选**：30min 是"体感无感 vs 及时解困"的默认档；你的 88G 层是"用一阵才长满"，
-10 分钟内不会被再次顶满，更密（如 5min）没有收益只有噪音。阈值按盘容量定：
+**频率怎么选（2026-12-19 定档：30min → 5min，原因有事故锚点）**：原 30min 档的前提是"缓存只涨不删"，
+30 分钟里不会被再次顶满。但 §二.2 第二形态（引擎自回收删文件不关句柄）定档后，暴露一个组合盲区：
+**引擎持续忙（跑长任务）时，30min 间隔 + 600s 空闲门永远抓不到空闲窗口**——12-19 上午实测：
+缓存 33→79G 一路上涨，自动任务 4 轮全部"引擎一直忙，跳过本轮"，avail 99G→18G，最长 30min 才清一次。
+改为 5min 间隔 + 1800s 空闲门后：健康时仍是 1 秒空转（无噪音）；忙时 5min 轮询 + 每轮 30min 等待
+形成持续盯梢，引擎一空立即清，最坏盲区 ~5min。阈值按盘容量定不变：
 80~100G 盘余量门 40G 即可；盘小（≤256G）可收到 20G 更保守。
 
 ## 七、边界与注意
