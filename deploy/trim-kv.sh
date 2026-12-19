@@ -50,10 +50,23 @@ cache_bytes() { ls -l "$TDIR"/splash-cache-* 2>/dev/null | awk '{s+=$7} END{prin
 GB() { awk -v b="$(cache_bytes)" 'BEGIN{ if (b<1073741824) printf "0"; else printf "%.1f", b/1073741824 }'; }
 CACHE_GB=$(GB)
 
+# 已删未还句柄（lsof +L0：硬链接数=0 即「文件名已删但进程仍持有 inode」，块未归还 APFS）。
+# 2026-12-19 实测定档：引擎低负载自回收会 unlink 掉 splash-cache-* 但**不关句柄**，
+# 93G 块卡在进程里 → avail 起不来，只有 kill 引擎才解（这就是「重启能释放空间」的精确机制）。
+# 注意：+L1 只列「硬链接=1 的存活文件」，已删文件是 0，必须用 +L0。
+held_bytes() {
+  local p; p=$(pgrep -f 'engine/splash serve-native' | head -1)
+  [ -n "$p" ] || { printf '0'; return; }
+  LC_ALL=C lsof +L0 -p "$p" 2>/dev/null | awk 'FNR>1 && /splash-cache/ && $7+0>0 {s+=$7} END{print s+0}'
+}
+HELD_GB=$(awk -v b="$(held_bytes)" 'BEGIN{ if (b<1073741824) printf "0"; else printf "%.1f", b/1073741824 }')
+# 有效占用 = 落盘文件与已删未还句柄取大（两者可并存）
+EFF_GB=$(awk -v a="$CACHE_GB" -v b="$HELD_GB" 'BEGIN{print (a>b)?a:b}')
+
 free_g() { df -g "$DATAVOL" | awk 'NR==2{print $4}'; }
 FREE_BEFORE=$(free_g)
 echo "[trim-kv] T 目录: $TDIR"
-echo "[trim-kv] 当前 KV 缓存: ${CACHE_GB}G | 数据卷可用: ${FREE_BEFORE}G"
+echo "[trim-kv] 当前 KV 缓存: ${CACHE_GB}G（其中已删未还句柄 ${HELD_GB}G，有效占用 ${EFF_GB}G）| 数据卷可用: ${FREE_BEFORE}G"
 
 # --- --auto：磁盘余量门（健康则直接退出，launchd 周期调它也不会空转杀引擎）---
 if [ "$MODE" = auto ]; then
@@ -61,19 +74,19 @@ if [ "$MODE" = auto ]; then
     echo "[trim-kv] 数据卷可用 ${FREE_BEFORE}G ≥ 阈值 ${AUTO_MIN_FREE}G，磁盘健康，跳过"
     exit 0
   fi
-  # 磁盘紧张：叠加缓存阈值门，低于 AUTO_MIN_CACHE 不值得杀引擎
-  if [ "$(awk "BEGIN{print (${CACHE_GB} < ${AUTO_MIN_CACHE})}")" = "1" ]; then
-    echo "[trim-kv] 磁盘紧张(可用 ${FREE_BEFORE}G)但缓存仅 ${CACHE_GB}G < ${AUTO_MIN_CACHE}G，清了也不解困，跳过"
+  # 磁盘紧张：叠加缓存阈值门（按有效占用 EFF_GB，含已删未还句柄），低于 AUTO_MIN_CACHE 不值得杀引擎
+  if [ "$(awk "BEGIN{print (${EFF_GB} < ${AUTO_MIN_CACHE})}")" = "1" ]; then
+    echo "[trim-kv] 磁盘紧张(可用 ${FREE_BEFORE}G)但有效缓存仅 ${EFF_GB}G < ${AUTO_MIN_CACHE}G，清了也不解困，跳过"
     exit 0
   fi
-  echo "[trim-kv] 磁盘紧张 + 缓存 ${CACHE_GB}G ≥ ${AUTO_MIN_CACHE}G，进入清理流程"
+  echo "[trim-kv] 磁盘紧张 + 有效缓存 ${EFF_GB}G ≥ ${AUTO_MIN_CACHE}G，进入清理流程"
   # 落到 run 模式（保留空闲门），但把 MIN_CACHE 抬到 AUTO_MIN_CACHE 复用阈值逻辑
   MODE=run; MIN_CACHE="$AUTO_MIN_CACHE"
 fi
 
-# --- 阈值门（手动 --min / --auto 复用）---
-if [ -n "$MIN_CACHE" ] && [ "$(awk "BEGIN{print (${CACHE_GB} < ${MIN_CACHE})}")" = "1" ]; then
-  echo "[trim-kv] 缓存 ${CACHE_GB}G < 阈值 ${MIN_CACHE}G，无需清理，直接退出"
+# --- 阈值门（手动 --min / --auto 复用；按有效占用 EFF_GB，含已删未还句柄）---
+if [ -n "$MIN_CACHE" ] && [ "$(awk "BEGIN{print (${EFF_GB} < ${MIN_CACHE})}")" = "1" ]; then
+  echo "[trim-kv] 有效缓存 ${EFF_GB}G < 阈值 ${MIN_CACHE}G，无需清理，直接退出"
   exit 0
 fi
 
